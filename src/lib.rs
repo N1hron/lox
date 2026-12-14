@@ -182,6 +182,26 @@ impl<'s> Iterator for Scanner<'s> {
                     }
                 }
 
+                Some('"') => {
+                    let line = self.line;
+
+                    loop {
+                        match self.next_char() {
+                            Some('"') => {
+                                break 'out Some(Token::new(TokenKind::String, self.span()));
+                            }
+                            None => {
+                                if line == self.line {
+                                    panic!("unterminated string on line {line}")
+                                } else {
+                                    panic!("unterminated string on lines {line}-{}", self.line)
+                                }
+                            }
+                            _ => continue,
+                        }
+                    }
+                }
+
                 Some(' ' | '\r' | '\t' | '\n') => self.collapse_span(),
                 Some(c) => panic!("unexpected character '{c}' on line {}", self.line),
 
