@@ -67,6 +67,8 @@ impl<'s> Token<'s> {
 pub struct Scanner<'s> {
     source: &'s str,
     window: (usize, usize),
+    line: usize,
+    is_done: bool,
 }
 
 impl<'s> Scanner<'s> {
@@ -74,6 +76,8 @@ impl<'s> Scanner<'s> {
         Self {
             source,
             window: (0, 0),
+            line: 1,
+            is_done: false,
         }
     }
 
@@ -90,16 +94,26 @@ impl<'s> Scanner<'s> {
     }
 
     fn next_char(&mut self) -> Option<char> {
-        self.peek_char().inspect(|c| self.window.1 += c.len_utf8())
+        self.peek_char().inspect(|c| {
+            self.window.1 += c.len_utf8();
+
+            if *c == '\n' {
+                self.line += 1
+            }
+        })
     }
 
-    fn skip_char(&mut self, c: char) -> bool {
-        if self.peek_char().filter(|v| *v == c).is_some() {
+    fn next_char_if(&mut self, f: impl FnOnce(&char) -> bool) -> bool {
+        if self.peek_char().filter(f).is_some() {
             self.next_char();
             true
         } else {
             false
         }
+    }
+
+    fn next_char_if_eq(&mut self, c: char) -> bool {
+        self.next_char_if(|v| *v == c)
     }
 
     fn collapse_span(&mut self) {
@@ -113,7 +127,7 @@ impl<'s> Iterator for Scanner<'s> {
     fn next(&mut self) -> Option<Self::Item> {
         self.collapse_span();
 
-        loop {
+        'out: loop {
             match self.next_char() {
                 Some('(') => break Some(Token::new(TokenKind::LeftParen, self.span())),
                 Some(')') => break Some(Token::new(TokenKind::RightParen, self.span())),
@@ -127,38 +141,38 @@ impl<'s> Iterator for Scanner<'s> {
                 Some('*') => break Some(Token::new(TokenKind::Star, self.span())),
 
                 Some('!') => {
-                    if self.skip_char('=') {
-                        break Some(Token::new(TokenKind::BangEqual, self.span()));
+                    break if self.next_char_if_eq('=') {
+                        Some(Token::new(TokenKind::BangEqual, self.span()))
                     } else {
-                        break Some(Token::new(TokenKind::Bang, self.span()));
-                    }
+                        Some(Token::new(TokenKind::Bang, self.span()))
+                    };
                 }
                 Some('=') => {
-                    if self.skip_char('=') {
-                        break Some(Token::new(TokenKind::EqualEqual, self.span()));
+                    break if self.next_char_if_eq('=') {
+                        Some(Token::new(TokenKind::EqualEqual, self.span()))
                     } else {
-                        break Some(Token::new(TokenKind::Equal, self.span()));
-                    }
+                        Some(Token::new(TokenKind::Equal, self.span()))
+                    };
                 }
                 Some('<') => {
-                    if self.skip_char('=') {
-                        break Some(Token::new(TokenKind::LessEqual, self.span()));
+                    break if self.next_char_if_eq('=') {
+                        Some(Token::new(TokenKind::LessEqual, self.span()))
                     } else {
-                        break Some(Token::new(TokenKind::Less, self.span()));
-                    }
+                        Some(Token::new(TokenKind::Less, self.span()))
+                    };
                 }
                 Some('>') => {
-                    if self.skip_char('=') {
-                        break Some(Token::new(TokenKind::GreaterEqual, self.span()));
+                    break if self.next_char_if_eq('=') {
+                        Some(Token::new(TokenKind::GreaterEqual, self.span()))
                     } else {
-                        break Some(Token::new(TokenKind::Greater, self.span()));
-                    }
+                        Some(Token::new(TokenKind::Greater, self.span()))
+                    };
                 }
 
                 Some('/') => {
-                    if self.skip_char('/') {
-                        loop {
-                            if let Some('\n') | None = self.next_char() {
+                    if self.next_char_if_eq('/') {
+                        while let Some(c) = self.next_char() {
+                            if c == '\n' {
                                 self.collapse_span();
                                 break;
                             }
@@ -168,19 +182,17 @@ impl<'s> Iterator for Scanner<'s> {
                     }
                 }
 
-                Some('\r') => {
-                    if self.skip_char('\n') {
-                        self.collapse_span();
-                        continue;
+                Some(' ' | '\r' | '\t' | '\n') => self.collapse_span(),
+                Some(c) => panic!("unexpected character '{c}' on line {}", self.line),
+
+                None => {
+                    break if self.is_done {
+                        None
                     } else {
-                        panic!("unexpected carriage return")
-                    }
+                        self.is_done = true;
+                        Some(Token::new(TokenKind::EOF, self.span()))
+                    };
                 }
-
-                Some(' ' | '\n') => self.collapse_span(),
-
-                None => break None,
-                Some(c) => panic!("unexpected character '{c}'"),
             }
         }
     }
