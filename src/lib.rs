@@ -222,6 +222,34 @@ impl<'s> Iterator for Scanner<'s> {
                     }
                 },
 
+                Some('_' | 'a'..='z' | 'A'..='Z') => {
+                    while self
+                        .next_char_if(|c| matches!(c, '_' | 'a'..='z' | 'A'..='Z' | '0'..='9'))
+                    {
+                    }
+
+                    break match self.span() {
+                        "and" => self.some_token(TokenKind::And),
+                        "class" => self.some_token(TokenKind::Class),
+                        "else" => self.some_token(TokenKind::Else),
+                        "false" => self.some_token(TokenKind::False),
+                        "for" => self.some_token(TokenKind::For),
+                        "fun" => self.some_token(TokenKind::Fun),
+                        "if" => self.some_token(TokenKind::If),
+                        "nil" => self.some_token(TokenKind::Nil),
+                        "or" => self.some_token(TokenKind::Or),
+                        "print" => self.some_token(TokenKind::Print),
+                        "return" => self.some_token(TokenKind::Return),
+                        "super" => self.some_token(TokenKind::Super),
+                        "this" => self.some_token(TokenKind::This),
+                        "true" => self.some_token(TokenKind::True),
+                        "var" => self.some_token(TokenKind::Var),
+                        "while" => self.some_token(TokenKind::While),
+
+                        _ => self.some_token(TokenKind::Identifier),
+                    };
+                }
+
                 Some(' ' | '\r' | '\t' | '\n') => self.collapse_span(),
                 Some(c) => panic!("unexpected character '{c}' on line {}", self.line),
 
