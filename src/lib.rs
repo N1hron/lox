@@ -123,6 +123,14 @@ impl<'s> Scanner<'s> {
     fn collapse_span(&mut self) {
         self.window.0 = self.window.1
     }
+
+    fn token(&self, kind: TokenKind) -> Token<'s> {
+        Token::new(kind, self.span())
+    }
+
+    fn some_token(&self, kind: TokenKind) -> Option<Token<'s>> {
+        Some(self.token(kind))
+    }
 }
 
 impl<'s> Iterator for Scanner<'s> {
@@ -133,43 +141,43 @@ impl<'s> Iterator for Scanner<'s> {
 
         'out: loop {
             match self.next_char() {
-                Some('(') => break Some(Token::new(TokenKind::LeftParen, self.span())),
-                Some(')') => break Some(Token::new(TokenKind::RightParen, self.span())),
-                Some('{') => break Some(Token::new(TokenKind::LeftBrace, self.span())),
-                Some('}') => break Some(Token::new(TokenKind::RightBrace, self.span())),
-                Some(',') => break Some(Token::new(TokenKind::Comma, self.span())),
-                Some('.') => break Some(Token::new(TokenKind::Dot, self.span())),
-                Some('-') => break Some(Token::new(TokenKind::Minus, self.span())),
-                Some('+') => break Some(Token::new(TokenKind::Plus, self.span())),
-                Some(';') => break Some(Token::new(TokenKind::Semicolon, self.span())),
-                Some('*') => break Some(Token::new(TokenKind::Star, self.span())),
+                Some('(') => break self.some_token(TokenKind::LeftParen),
+                Some(')') => break self.some_token(TokenKind::RightParen),
+                Some('{') => break self.some_token(TokenKind::LeftBrace),
+                Some('}') => break self.some_token(TokenKind::RightBrace),
+                Some(',') => break self.some_token(TokenKind::Comma),
+                Some('.') => break self.some_token(TokenKind::Dot),
+                Some('-') => break self.some_token(TokenKind::Minus),
+                Some('+') => break self.some_token(TokenKind::Plus),
+                Some(';') => break self.some_token(TokenKind::Semicolon),
+                Some('*') => break self.some_token(TokenKind::Star),
 
                 Some('!') => {
                     break if self.next_char_if_eq('=') {
-                        Some(Token::new(TokenKind::BangEqual, self.span()))
+                        self.some_token(TokenKind::BangEqual)
                     } else {
-                        Some(Token::new(TokenKind::Bang, self.span()))
+                        self.some_token(TokenKind::Bang)
                     };
                 }
                 Some('=') => {
                     break if self.next_char_if_eq('=') {
-                        Some(Token::new(TokenKind::EqualEqual, self.span()))
+                        self.some_token(TokenKind::EqualEqual)
                     } else {
-                        Some(Token::new(TokenKind::Equal, self.span()))
+                        self.some_token(TokenKind::Equal)
                     };
                 }
                 Some('<') => {
                     break if self.next_char_if_eq('=') {
-                        Some(Token::new(TokenKind::LessEqual, self.span()))
+                        self.some_token(TokenKind::LessEqual)
                     } else {
-                        Some(Token::new(TokenKind::Less, self.span()))
+                        self.some_token(TokenKind::Less)
                     };
                 }
                 Some('>') => {
                     break if self.next_char_if_eq('=') {
-                        Some(Token::new(TokenKind::GreaterEqual, self.span()))
+                        self.some_token(TokenKind::GreaterEqual)
                     } else {
-                        Some(Token::new(TokenKind::Greater, self.span()))
+                        self.some_token(TokenKind::Greater)
                     };
                 }
 
@@ -182,7 +190,7 @@ impl<'s> Iterator for Scanner<'s> {
                             }
                         }
                     } else {
-                        break Some(Token::new(TokenKind::Slash, self.span()));
+                        break self.some_token(TokenKind::Slash);
                     }
                 }
 
@@ -192,7 +200,7 @@ impl<'s> Iterator for Scanner<'s> {
                     loop {
                         match self.next_char() {
                             Some('"') => {
-                                break 'out Some(Token::new(TokenKind::String, self.span()));
+                                break 'out self.some_token(TokenKind::String);
                             }
                             None => {
                                 if line == self.line {
@@ -211,7 +219,7 @@ impl<'s> Iterator for Scanner<'s> {
                         while self.next_char_if_digit() {}
                     }
                     if !self.next_char_if_digit() {
-                        break 'out Some(Token::new(TokenKind::Number, self.span()));
+                        break 'out self.some_token(TokenKind::Number);
                     }
                 },
 
@@ -223,7 +231,7 @@ impl<'s> Iterator for Scanner<'s> {
                         None
                     } else {
                         self.is_done = true;
-                        Some(Token::new(TokenKind::EOF, self.span()))
+                        self.some_token(TokenKind::EOF)
                     };
                 }
             }
