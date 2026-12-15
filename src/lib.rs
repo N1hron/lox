@@ -183,10 +183,9 @@ impl<'s> Iterator for Scanner<'s> {
 
                 Some('/') => {
                     if self.next_char_if_eq('/') {
-                        while let Some(c) = self.next_char() {
-                            if c == '\n' {
-                                self.collapse_span();
-                                break;
+                        loop {
+                            if let Some('\n') | None = self.next_char() {
+                                break self.collapse_span();
                             }
                         }
                     } else {
