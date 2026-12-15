@@ -116,6 +116,10 @@ impl<'s> Scanner<'s> {
         self.next_char_if(|v| *v == c)
     }
 
+    fn next_char_if_digit(&mut self) -> bool {
+        self.next_char_if(char::is_ascii_digit)
+    }
+
     fn collapse_span(&mut self) {
         self.window.0 = self.window.1
     }
@@ -201,6 +205,15 @@ impl<'s> Iterator for Scanner<'s> {
                         }
                     }
                 }
+
+                Some('0'..='9') => loop {
+                    if self.next_char_if_eq('.') {
+                        while self.next_char_if_digit() {}
+                    }
+                    if !self.next_char_if_digit() {
+                        break 'out Some(Token::new(TokenKind::Number, self.span()));
+                    }
+                },
 
                 Some(' ' | '\r' | '\t' | '\n') => self.collapse_span(),
                 Some(c) => panic!("unexpected character '{c}' on line {}", self.line),
