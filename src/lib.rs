@@ -67,7 +67,7 @@ impl<'s> Token<'s> {
 pub struct Scanner<'s> {
     source: &'s str,
     window: (usize, usize),
-    line: usize,
+    at: (usize, usize),
     is_done: bool,
 }
 
@@ -76,7 +76,7 @@ impl<'s> Scanner<'s> {
         Self {
             source,
             window: (0, 0),
-            line: 1,
+            at: (1, 1),
             is_done: false,
         }
     }
@@ -98,7 +98,10 @@ impl<'s> Scanner<'s> {
             self.window.1 += c.len_utf8();
 
             if *c == '\n' {
-                self.line += 1
+                self.at.0 += 1;
+                self.at.1 = 1;
+            } else {
+                self.at.1 += 1;
             }
         })
     }
@@ -140,6 +143,8 @@ impl<'s> Iterator for Scanner<'s> {
         self.collapse_span();
 
         'out: loop {
+            let (ln, col) = self.at;
+
             match self.next_char() {
                 Some('(') => break self.some_token(TokenKind::LeftParen),
                 Some(')') => break self.some_token(TokenKind::RightParen),
@@ -201,25 +206,17 @@ impl<'s> Iterator for Scanner<'s> {
                     }
                 }
 
-                Some('"') => {
-                    let line = self.line;
+                Some('"') => loop {
+                    let (ln, col) = self.at;
 
-                    loop {
-                        match self.next_char() {
-                            Some('"') => {
-                                break 'out self.some_token(TokenKind::String);
-                            }
-                            None => {
-                                if line == self.line {
-                                    panic!("unterminated string on line {line}")
-                                } else {
-                                    panic!("unterminated string on lines {line}-{}", self.line)
-                                }
-                            }
-                            _ => continue,
+                    match self.next_char() {
+                        Some('"') => {
+                            break 'out self.some_token(TokenKind::String);
                         }
+                        None => panic!("[ln {ln}, col {col}] unterminated string"),
+                        _ => continue,
                     }
-                }
+                },
 
                 Some('0'..='9') => loop {
                     if self.next_char_if_eq('.') {
@@ -259,7 +256,7 @@ impl<'s> Iterator for Scanner<'s> {
                 }
 
                 Some(' ' | '\r' | '\t' | '\n') => self.collapse_span(),
-                Some(c) => panic!("unexpected character '{c}' on line {}", self.line),
+                Some(c) => panic!("[ln {ln}, col {col}] unexpected character '{c}'"),
 
                 None => {
                     break if self.is_done {
