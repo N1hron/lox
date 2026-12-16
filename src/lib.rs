@@ -188,6 +188,14 @@ impl<'s> Iterator for Scanner<'s> {
                                 break self.collapse_span();
                             }
                         }
+                    } else if self.next_char_if_eq('*') {
+                        loop {
+                            if let Some('*') | None = self.next_char()
+                                && let Some('/') | None = self.next_char()
+                            {
+                                break self.collapse_span();
+                            }
+                        }
                     } else {
                         break self.some_token(TokenKind::Slash);
                     }
