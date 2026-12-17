@@ -1,5 +1,10 @@
-/*
-print "hello world";
-*/
-з
-var n = (1.5 + 5.5) * 10;
+// a simple counter
+var from = 0;
+var to = 10;
+
+var current = from;
+
+while current < to {
+  current = current + 1;
+  print current;
+}
