@@ -4,7 +4,6 @@ var to = 10;
 
 var current = from;
 
-"aa
 while current < to {
   current = current + 1;
   print current;

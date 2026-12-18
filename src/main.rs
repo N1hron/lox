@@ -1,6 +1,6 @@
 use std::fs;
 
-use lox::Scanner;
+use lox::scanner::Scanner;
 
 fn main() {
     let source = fs::read_to_string("./main.lox").expect("main.lox should exist");
