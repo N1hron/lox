@@ -1,3 +1,42 @@
+use std::{error, fmt, result};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ErrorKind {
+    UnexpectedChar(char),
+    UnterminatedString,
+}
+
+impl fmt::Display for ErrorKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ErrorKind::UnexpectedChar(c) => write!(f, "unexpected character '{c}'"),
+            ErrorKind::UnterminatedString => write!(f, "unterminated string"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error {
+    kind: ErrorKind,
+    at: (usize, usize),
+}
+
+impl Error {
+    pub fn new(kind: ErrorKind, at: (usize, usize)) -> Self {
+        Self { kind, at }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "[ln {}, col {}] {}", self.at.0, self.at.1, self.kind)
+    }
+}
+
+impl error::Error for Error {}
+
+pub type Result<T> = result::Result<T, Error>;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TokenKind {
     // Single-character tokens
@@ -119,17 +158,17 @@ impl<'s> Scanner<'s> {
         self.window.0 = self.window.1
     }
 
-    fn token(&self, kind: TokenKind) -> Token<'s> {
-        Token::new(kind, self.span())
+    fn token(&self, kind: TokenKind) -> Option<<Self as Iterator>::Item> {
+        Some(Ok(Token::new(kind, self.span())))
     }
 
-    fn some_token(&self, kind: TokenKind) -> Option<Token<'s>> {
-        Some(self.token(kind))
+    fn error(&self, kind: ErrorKind) -> Option<<Self as Iterator>::Item> {
+        Some(Err(Error::new(kind, self.at)))
     }
 }
 
 impl<'s> Iterator for Scanner<'s> {
-    type Item = Token<'s>;
+    type Item = Result<Token<'s>>;
 
     fn next(&mut self) -> Option<Self::Item> {
         'a: loop {
@@ -138,43 +177,43 @@ impl<'s> Iterator for Scanner<'s> {
             break match self.next_char() {
                 Some(' ' | '\r' | '\t' | '\n') => continue,
 
-                Some('(') => self.some_token(TokenKind::LeftParen),
-                Some(')') => self.some_token(TokenKind::RightParen),
-                Some('{') => self.some_token(TokenKind::LeftBrace),
-                Some('}') => self.some_token(TokenKind::RightBrace),
-                Some(',') => self.some_token(TokenKind::Comma),
-                Some('.') => self.some_token(TokenKind::Dot),
-                Some('-') => self.some_token(TokenKind::Minus),
-                Some('+') => self.some_token(TokenKind::Plus),
-                Some(';') => self.some_token(TokenKind::Semicolon),
-                Some('*') => self.some_token(TokenKind::Star),
+                Some('(') => self.token(TokenKind::LeftParen),
+                Some(')') => self.token(TokenKind::RightParen),
+                Some('{') => self.token(TokenKind::LeftBrace),
+                Some('}') => self.token(TokenKind::RightBrace),
+                Some(',') => self.token(TokenKind::Comma),
+                Some('.') => self.token(TokenKind::Dot),
+                Some('-') => self.token(TokenKind::Minus),
+                Some('+') => self.token(TokenKind::Plus),
+                Some(';') => self.token(TokenKind::Semicolon),
+                Some('*') => self.token(TokenKind::Star),
 
                 Some('!') => {
                     if self.next_char_if_eq('=') {
-                        self.some_token(TokenKind::BangEqual)
+                        self.token(TokenKind::BangEqual)
                     } else {
-                        self.some_token(TokenKind::Bang)
+                        self.token(TokenKind::Bang)
                     }
                 }
                 Some('=') => {
                     if self.next_char_if_eq('=') {
-                        self.some_token(TokenKind::EqualEqual)
+                        self.token(TokenKind::EqualEqual)
                     } else {
-                        self.some_token(TokenKind::Equal)
+                        self.token(TokenKind::Equal)
                     }
                 }
                 Some('<') => {
                     if self.next_char_if_eq('=') {
-                        self.some_token(TokenKind::LessEqual)
+                        self.token(TokenKind::LessEqual)
                     } else {
-                        self.some_token(TokenKind::Less)
+                        self.token(TokenKind::Less)
                     }
                 }
                 Some('>') => {
                     if self.next_char_if_eq('=') {
-                        self.some_token(TokenKind::GreaterEqual)
+                        self.token(TokenKind::GreaterEqual)
                     } else {
-                        self.some_token(TokenKind::Greater)
+                        self.token(TokenKind::Greater)
                     }
                 }
 
@@ -195,16 +234,14 @@ impl<'s> Iterator for Scanner<'s> {
                             }
                         }
                     }
-                    self.some_token(TokenKind::Slash)
+                    self.token(TokenKind::Slash)
                 }
 
                 Some('"') => loop {
-                    match self.next_char() {
-                        Some('"') => break self.some_token(TokenKind::String),
-                        None => {
-                            panic!("[ln {}, col {}] unterminated string", self.at.0, self.at.1,)
-                        }
-                        _ => {}
+                    break match self.next_char() {
+                        Some('"') => self.token(TokenKind::String),
+                        None => self.error(ErrorKind::UnterminatedString),
+                        _ => continue,
                     };
                 },
 
@@ -212,12 +249,12 @@ impl<'s> Iterator for Scanner<'s> {
                     if self.next_char_if_eq('.') {
                         loop {
                             if !self.next_char_if_digit() {
-                                break 'b self.some_token(TokenKind::Number);
+                                break 'b self.token(TokenKind::Number);
                             }
                         }
                     }
                     if !self.next_char_if_digit() {
-                        break self.some_token(TokenKind::Number);
+                        break self.token(TokenKind::Number);
                     }
                 },
 
@@ -225,38 +262,35 @@ impl<'s> Iterator for Scanner<'s> {
                     if !self.next_char_if(|c| matches!(c, '_' | 'a'..='z' | 'A'..='Z' | '0'..='9'))
                     {
                         break match self.span() {
-                            "and" => self.some_token(TokenKind::And),
-                            "class" => self.some_token(TokenKind::Class),
-                            "else" => self.some_token(TokenKind::Else),
-                            "false" => self.some_token(TokenKind::False),
-                            "for" => self.some_token(TokenKind::For),
-                            "fun" => self.some_token(TokenKind::Fun),
-                            "if" => self.some_token(TokenKind::If),
-                            "nil" => self.some_token(TokenKind::Nil),
-                            "or" => self.some_token(TokenKind::Or),
-                            "print" => self.some_token(TokenKind::Print),
-                            "return" => self.some_token(TokenKind::Return),
-                            "super" => self.some_token(TokenKind::Super),
-                            "this" => self.some_token(TokenKind::This),
-                            "true" => self.some_token(TokenKind::True),
-                            "var" => self.some_token(TokenKind::Var),
-                            "while" => self.some_token(TokenKind::While),
-                            _ => self.some_token(TokenKind::Identifier),
+                            "and" => self.token(TokenKind::And),
+                            "class" => self.token(TokenKind::Class),
+                            "else" => self.token(TokenKind::Else),
+                            "false" => self.token(TokenKind::False),
+                            "for" => self.token(TokenKind::For),
+                            "fun" => self.token(TokenKind::Fun),
+                            "if" => self.token(TokenKind::If),
+                            "nil" => self.token(TokenKind::Nil),
+                            "or" => self.token(TokenKind::Or),
+                            "print" => self.token(TokenKind::Print),
+                            "return" => self.token(TokenKind::Return),
+                            "super" => self.token(TokenKind::Super),
+                            "this" => self.token(TokenKind::This),
+                            "true" => self.token(TokenKind::True),
+                            "var" => self.token(TokenKind::Var),
+                            "while" => self.token(TokenKind::While),
+                            _ => self.token(TokenKind::Identifier),
                         };
                     }
                 },
 
-                Some(c) => panic!(
-                    "[ln {}, col {}] unexpected character '{c}'",
-                    self.at.0, self.at.1
-                ),
+                Some(c) => Some(Err(Error::new(ErrorKind::UnexpectedChar(c), self.at))),
 
                 None => {
                     if self.is_done {
                         None
                     } else {
                         self.is_done = true;
-                        self.some_token(TokenKind::EOF)
+                        self.token(TokenKind::EOF)
                     }
                 }
             };
