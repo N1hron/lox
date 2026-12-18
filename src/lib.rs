@@ -118,8 +118,12 @@ impl<'s> Scanner<'s> {
         }
     }
 
-    fn span(&self) -> &'s str {
+    fn window_str(&self) -> &'s str {
         &self.source[self.window.0..self.window.1]
+    }
+
+    fn collapse_window(&mut self) {
+        self.window.0 = self.window.1
     }
 
     fn peek_char(&self) -> Option<char> {
@@ -154,12 +158,8 @@ impl<'s> Scanner<'s> {
         self.next_char_if(char::is_ascii_digit)
     }
 
-    fn collapse_span(&mut self) {
-        self.window.0 = self.window.1
-    }
-
     fn token(&self, kind: TokenKind) -> Option<<Self as Iterator>::Item> {
-        Some(Ok(Token::new(kind, self.span())))
+        Some(Ok(Token::new(kind, self.window_str())))
     }
 
     fn error(&self, kind: ErrorKind) -> Option<<Self as Iterator>::Item> {
@@ -172,7 +172,7 @@ impl<'s> Iterator for Scanner<'s> {
 
     fn next(&mut self) -> Option<Self::Item> {
         'a: loop {
-            self.collapse_span();
+            self.collapse_window();
 
             break match self.next_char() {
                 Some(' ' | '\r' | '\t' | '\n') => continue,
@@ -261,7 +261,7 @@ impl<'s> Iterator for Scanner<'s> {
                 Some('_' | 'a'..='z' | 'A'..='Z') => loop {
                     if !self.next_char_if(|c| matches!(c, '_' | 'a'..='z' | 'A'..='Z' | '0'..='9'))
                     {
-                        break match self.span() {
+                        break match self.window_str() {
                             "and" => self.token(TokenKind::And),
                             "class" => self.token(TokenKind::Class),
                             "else" => self.token(TokenKind::Else),
