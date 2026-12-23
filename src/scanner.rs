@@ -167,6 +167,11 @@ impl<'s> Scanner<'s> {
         &self.source[self.frame.0..self.frame.1]
     }
 
+    fn frame_str_inset(&self, l: usize, r: usize) -> &'s str {
+        let f = &self.frame_str();
+        &f[l..f.len() - r]
+    }
+
     fn frame_f64(&self) -> result::Result<f64, num::ParseFloatError> {
         self.frame_str().parse::<f64>()
     }
@@ -288,9 +293,7 @@ impl<'s> Iterator for Scanner<'s> {
 
                 Some('"') => loop {
                     break match self.next_char() {
-                        Some('"') => self.token(TokenKind::String(
-                            &self.frame_str()[1..self.frame_str().len() - 1],
-                        )),
+                        Some('"') => self.token(TokenKind::String(self.frame_str_inset(1, 1))),
                         None => self.error(ErrorKind::UnterminatedString),
                         _ => continue,
                     };

@@ -8,3 +8,7 @@ while current < to {
   current = current + 1;
   print current;
 }
+
+// hello world
+var str = "hello world;
+print str;"
