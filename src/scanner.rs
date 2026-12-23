@@ -148,7 +148,7 @@ impl<'s> Token<'s> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Scanner<'s> {
     source: &'s str,
-    window: (usize, usize),
+    frame: (usize, usize),
     at: (usize, usize),
     is_done: bool,
 }
@@ -157,26 +157,26 @@ impl<'s> Scanner<'s> {
     pub fn new(source: &'s str) -> Self {
         Self {
             source,
-            window: (0, 0),
+            frame: (0, 0),
             at: (1, 1),
             is_done: false,
         }
     }
 
-    fn window_str(&self) -> &'s str {
-        &self.source[self.window.0..self.window.1]
+    fn frame_str(&self) -> &'s str {
+        &self.source[self.frame.0..self.frame.1]
     }
 
-    fn window_f64(&self) -> result::Result<f64, num::ParseFloatError> {
-        self.window_str().parse::<f64>()
+    fn frame_f64(&self) -> result::Result<f64, num::ParseFloatError> {
+        self.frame_str().parse::<f64>()
     }
 
-    fn collapse_window(&mut self) {
-        self.window.0 = self.window.1
+    fn collapse_frame(&mut self) {
+        self.frame.0 = self.frame.1
     }
 
     fn peek_char(&self) -> Option<char> {
-        self.source[self.window.1..].chars().next()
+        self.source[self.frame.1..].chars().next()
     }
 
     fn next_char(&mut self) -> Option<char> {
@@ -186,7 +186,7 @@ impl<'s> Scanner<'s> {
             } else {
                 self.at.1 += 1;
             }
-            self.window.1 += c.len_utf8();
+            self.frame.1 += c.len_utf8();
         })
     }
 
@@ -208,7 +208,7 @@ impl<'s> Scanner<'s> {
     }
 
     fn token(&self, kind: TokenKind<'s>) -> Option<<Self as Iterator>::Item> {
-        Some(Ok(Token::new(kind, self.window_str())))
+        Some(Ok(Token::new(kind, self.frame_str())))
     }
 
     fn error(&self, kind: ErrorKind<'s>) -> Option<<Self as Iterator>::Item> {
@@ -221,7 +221,7 @@ impl<'s> Iterator for Scanner<'s> {
 
     fn next(&mut self) -> Option<Self::Item> {
         'a: loop {
-            self.collapse_window();
+            self.collapse_frame();
 
             break match self.next_char() {
                 Some(' ' | '\r' | '\t' | '\n') => continue,
@@ -289,7 +289,7 @@ impl<'s> Iterator for Scanner<'s> {
                 Some('"') => loop {
                     break match self.next_char() {
                         Some('"') => self.token(TokenKind::String(
-                            &self.window_str()[1..self.window_str().len() - 1],
+                            &self.frame_str()[1..self.frame_str().len() - 1],
                         )),
                         None => self.error(ErrorKind::UnterminatedString),
                         _ => continue,
@@ -300,19 +300,19 @@ impl<'s> Iterator for Scanner<'s> {
                     if self.next_char_if_eq('.') {
                         loop {
                             if !self.next_char_if_digit() {
-                                break 'b if let Ok(n) = self.window_f64() {
+                                break 'b if let Ok(n) = self.frame_f64() {
                                     self.token(TokenKind::Number(n))
                                 } else {
-                                    self.error(ErrorKind::InvalidFloat(self.window_str()))
+                                    self.error(ErrorKind::InvalidFloat(self.frame_str()))
                                 };
                             }
                         }
                     }
                     if !self.next_char_if_digit() {
-                        break if let Ok(n) = self.window_f64() {
+                        break if let Ok(n) = self.frame_f64() {
                             self.token(TokenKind::Number(n))
                         } else {
-                            self.error(ErrorKind::InvalidFloat(self.window_str()))
+                            self.error(ErrorKind::InvalidFloat(self.frame_str()))
                         };
                     }
                 },
@@ -320,7 +320,7 @@ impl<'s> Iterator for Scanner<'s> {
                 Some('_' | 'a'..='z' | 'A'..='Z') => loop {
                     if !self.next_char_if(|c| matches!(c, '_' | 'a'..='z' | 'A'..='Z' | '0'..='9'))
                     {
-                        break match self.window_str() {
+                        break match self.frame_str() {
                             "and" => self.token(TokenKind::And),
                             "class" => self.token(TokenKind::Class),
                             "else" => self.token(TokenKind::Else),
@@ -338,7 +338,7 @@ impl<'s> Iterator for Scanner<'s> {
                             "var" => self.token(TokenKind::Var),
                             "while" => self.token(TokenKind::While),
 
-                            _ => self.token(TokenKind::Identifier(self.window_str())),
+                            _ => self.token(TokenKind::Identifier(self.frame_str())),
                         };
                     }
                 },
