@@ -283,7 +283,7 @@ impl<'s> Iterator for Scanner<'s> {
                     }
                 },
 
-                Some(c) => Some(Err(Error::new(ErrorKind::UnexpectedChar(c), self.at))),
+                Some(c) => self.error(ErrorKind::UnexpectedChar(c)),
 
                 None => {
                     if self.is_done {
