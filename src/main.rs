@@ -8,7 +8,7 @@ fn main() {
 
     for result in scanner {
         match result {
-            Ok(token) => println!("{token:?}"),
+            Ok(token) => println!("{token}"),
             Err(err) => panic!("{err}"),
         }
     }

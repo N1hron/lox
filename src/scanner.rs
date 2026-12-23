@@ -1,45 +1,47 @@
+use core::num;
 use std::{error, fmt, result};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ErrorKind {
+#[derive(Debug, Clone, PartialEq)]
+pub enum ErrorKind<'s> {
+    InvalidFloat(&'s str),
     UnexpectedChar(char),
     UnterminatedString,
 }
 
-impl fmt::Display for ErrorKind {
+impl<'s> fmt::Display for ErrorKind<'s> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            ErrorKind::InvalidFloat(s) => write!(f, "invalid float '{s}'"),
             ErrorKind::UnexpectedChar(c) => write!(f, "unexpected character '{c}'"),
             ErrorKind::UnterminatedString => write!(f, "unterminated string"),
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Error {
-    kind: ErrorKind,
+#[derive(Debug, Clone, PartialEq)]
+pub struct Error<'s> {
+    kind: ErrorKind<'s>,
     at: (usize, usize),
 }
 
-impl Error {
-    pub fn new(kind: ErrorKind, at: (usize, usize)) -> Self {
+impl<'s> Error<'s> {
+    pub fn new(kind: ErrorKind<'s>, at: (usize, usize)) -> Self {
         Self { kind, at }
     }
 }
 
-impl fmt::Display for Error {
+impl<'s> fmt::Display for Error<'s> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "[ln {}, col {}] {}", self.at.0, self.at.1, self.kind)
     }
 }
 
-impl error::Error for Error {}
+impl<'s> error::Error for Error<'s> {}
 
-pub type Result<T> = result::Result<T, Error>;
+pub type Result<'s, T> = result::Result<T, Error<'s>>;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TokenKind {
-    // Single-character tokens
+#[derive(Debug, Clone, PartialEq)]
+pub enum TokenKind<'s> {
     LeftParen,
     RightParen,
     LeftBrace,
@@ -52,7 +54,6 @@ pub enum TokenKind {
     Slash,
     Star,
 
-    // One or two character tokens
     Bang,
     BangEqual,
     Equal,
@@ -62,12 +63,10 @@ pub enum TokenKind {
     Less,
     LessEqual,
 
-    // Literals
-    Identifier,
-    String,
-    Number,
+    Identifier(&'s str),
+    String(&'s str),
+    Number(f64),
 
-    // Keywords
     And,
     Class,
     Else,
@@ -88,14 +87,60 @@ pub enum TokenKind {
     EOF,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+impl<'s> fmt::Display for Token<'s> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.kind {
+            TokenKind::LeftParen => write!(f, "LEFT_PAREN {} null", self.lexeme),
+            TokenKind::RightParen => write!(f, "RIGHT_PAREN {} null", self.lexeme),
+            TokenKind::LeftBrace => write!(f, "LEFT_BRACE {} null", self.lexeme),
+            TokenKind::RightBrace => write!(f, "RIGHT_BRACE {} null", self.lexeme),
+            TokenKind::Comma => write!(f, "COMMA {} null", self.lexeme),
+            TokenKind::Dot => write!(f, "DOT {} null", self.lexeme),
+            TokenKind::Minus => write!(f, "MINUS {} null", self.lexeme),
+            TokenKind::Plus => write!(f, "PLUS {} null", self.lexeme),
+            TokenKind::Semicolon => write!(f, "SEMICOLON {} null", self.lexeme),
+            TokenKind::Slash => write!(f, "SLASH {} null", self.lexeme),
+            TokenKind::Star => write!(f, "STAR {} null", self.lexeme),
+            TokenKind::Bang => write!(f, "BANG {} null", self.lexeme),
+            TokenKind::BangEqual => write!(f, "BANG_EQUAL {} null", self.lexeme),
+            TokenKind::Equal => write!(f, "EQUAL {} null", self.lexeme),
+            TokenKind::EqualEqual => write!(f, "EQUAL_EQUAL {} null", self.lexeme),
+            TokenKind::Greater => write!(f, "GREATER {} null", self.lexeme),
+            TokenKind::GreaterEqual => write!(f, "GREATER_EQUAL {} null", self.lexeme),
+            TokenKind::Less => write!(f, "LESS {} null", self.lexeme),
+            TokenKind::LessEqual => write!(f, "LESS_EQUAL {} null", self.lexeme),
+            TokenKind::Identifier(s) => write!(f, "IDENTIFIER {} {s}", self.lexeme),
+            TokenKind::String(s) => write!(f, "STRING {} {s}", self.lexeme),
+            TokenKind::Number(n) => write!(f, "FLOAT {} {n}", self.lexeme),
+            TokenKind::And => write!(f, "AND {} null", self.lexeme),
+            TokenKind::Class => write!(f, "CLASS {} null", self.lexeme),
+            TokenKind::Else => write!(f, "ELSE {} null", self.lexeme),
+            TokenKind::False => write!(f, "FALSE {} null", self.lexeme),
+            TokenKind::Fun => write!(f, "FUN {} null", self.lexeme),
+            TokenKind::For => write!(f, "FOR {} null", self.lexeme),
+            TokenKind::If => write!(f, "IF {} null", self.lexeme),
+            TokenKind::Nil => write!(f, "NIL {} null", self.lexeme),
+            TokenKind::Or => write!(f, "OR {} null", self.lexeme),
+            TokenKind::Print => write!(f, "PRINT {} null", self.lexeme),
+            TokenKind::Return => write!(f, "RETURN {} null", self.lexeme),
+            TokenKind::Super => write!(f, "SUPER {} null", self.lexeme),
+            TokenKind::This => write!(f, "THIS {} null", self.lexeme),
+            TokenKind::True => write!(f, "TRUE {} null", self.lexeme),
+            TokenKind::Var => write!(f, "VAR {} null", self.lexeme),
+            TokenKind::While => write!(f, "WHILE {} null", self.lexeme),
+            TokenKind::EOF => write!(f, "EOF {} null", self.lexeme),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct Token<'s> {
-    kind: TokenKind,
+    kind: TokenKind<'s>,
     lexeme: &'s str,
 }
 
 impl<'s> Token<'s> {
-    pub fn new(kind: TokenKind, lexeme: &'s str) -> Self {
+    pub fn new(kind: TokenKind<'s>, lexeme: &'s str) -> Self {
         Self { kind, lexeme }
     }
 }
@@ -120,6 +165,10 @@ impl<'s> Scanner<'s> {
 
     fn window_str(&self) -> &'s str {
         &self.source[self.window.0..self.window.1]
+    }
+
+    fn window_f64(&self) -> result::Result<f64, num::ParseFloatError> {
+        self.window_str().parse::<f64>()
     }
 
     fn collapse_window(&mut self) {
@@ -158,17 +207,17 @@ impl<'s> Scanner<'s> {
         self.next_char_if(char::is_ascii_digit)
     }
 
-    fn token(&self, kind: TokenKind) -> Option<<Self as Iterator>::Item> {
+    fn token(&self, kind: TokenKind<'s>) -> Option<<Self as Iterator>::Item> {
         Some(Ok(Token::new(kind, self.window_str())))
     }
 
-    fn error(&self, kind: ErrorKind) -> Option<<Self as Iterator>::Item> {
+    fn error(&self, kind: ErrorKind<'s>) -> Option<<Self as Iterator>::Item> {
         Some(Err(Error::new(kind, self.at)))
     }
 }
 
 impl<'s> Iterator for Scanner<'s> {
-    type Item = Result<Token<'s>>;
+    type Item = Result<'s, Token<'s>>;
 
     fn next(&mut self) -> Option<Self::Item> {
         'a: loop {
@@ -239,7 +288,9 @@ impl<'s> Iterator for Scanner<'s> {
 
                 Some('"') => loop {
                     break match self.next_char() {
-                        Some('"') => self.token(TokenKind::String),
+                        Some('"') => self.token(TokenKind::String(
+                            &self.window_str()[1..self.window_str().len() - 1],
+                        )),
                         None => self.error(ErrorKind::UnterminatedString),
                         _ => continue,
                     };
@@ -249,12 +300,20 @@ impl<'s> Iterator for Scanner<'s> {
                     if self.next_char_if_eq('.') {
                         loop {
                             if !self.next_char_if_digit() {
-                                break 'b self.token(TokenKind::Number);
+                                break 'b if let Ok(n) = self.window_f64() {
+                                    self.token(TokenKind::Number(n))
+                                } else {
+                                    self.error(ErrorKind::InvalidFloat(self.window_str()))
+                                };
                             }
                         }
                     }
                     if !self.next_char_if_digit() {
-                        break self.token(TokenKind::Number);
+                        break if let Ok(n) = self.window_f64() {
+                            self.token(TokenKind::Number(n))
+                        } else {
+                            self.error(ErrorKind::InvalidFloat(self.window_str()))
+                        };
                     }
                 },
 
@@ -278,7 +337,8 @@ impl<'s> Iterator for Scanner<'s> {
                             "true" => self.token(TokenKind::True),
                             "var" => self.token(TokenKind::Var),
                             "while" => self.token(TokenKind::While),
-                            _ => self.token(TokenKind::Identifier),
+
+                            _ => self.token(TokenKind::Identifier(self.window_str())),
                         };
                     }
                 },
