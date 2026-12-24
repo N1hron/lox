@@ -295,6 +295,7 @@ impl<'s> Iterator for Scanner<'s> {
                     break match self.next_char() {
                         Some('"') => self.token(TokenKind::String(self.frame_str_inset(1, 1))),
                         None => self.error(ErrorKind::UnterminatedString),
+
                         _ => continue,
                     };
                 },
