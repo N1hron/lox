@@ -3,7 +3,7 @@ use std::{error, fmt, result};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ErrorKind<'s> {
-    InvalidFloat(&'s str),
+    InvalidNumber(&'s str),
     UnexpectedChar(char),
     UnterminatedString,
 }
@@ -11,7 +11,7 @@ pub enum ErrorKind<'s> {
 impl<'s> fmt::Display for ErrorKind<'s> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ErrorKind::InvalidFloat(s) => write!(f, "invalid float '{s}'"),
+            ErrorKind::InvalidNumber(s) => write!(f, "invalid number '{s}'"),
             ErrorKind::UnexpectedChar(c) => write!(f, "unexpected character '{c}'"),
             ErrorKind::UnterminatedString => write!(f, "unterminated string"),
         }
@@ -307,7 +307,7 @@ impl<'s> Iterator for Scanner<'s> {
                                 break 'b if let Ok(n) = self.frame_f64() {
                                     self.token(TokenKind::Number(n))
                                 } else {
-                                    self.error(ErrorKind::InvalidFloat(self.frame_str()))
+                                    self.error(ErrorKind::InvalidNumber(self.frame_str()))
                                 };
                             }
                         }
@@ -316,7 +316,7 @@ impl<'s> Iterator for Scanner<'s> {
                         break if let Ok(n) = self.frame_f64() {
                             self.token(TokenKind::Number(n))
                         } else {
-                            self.error(ErrorKind::InvalidFloat(self.frame_str()))
+                            self.error(ErrorKind::InvalidNumber(self.frame_str()))
                         };
                     }
                 },
